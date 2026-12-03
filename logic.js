@@ -2,10 +2,14 @@
 // Legende : # mur, . sol, @ depart, * gemme, E sortie, o rocher, c caisse, ~ lave, = eau,
 //           > < v ^ statue qui tire des fleches dans cette direction, espace = vide,
 //           r b cles rouge / bleue, R B portes, _ plaque de pression, G grille,
-//           i glace, 1 2 teleporteurs (par paires), % dalle fragile
+//           i glace, 1 2 teleporteurs (par paires), % dalle fragile,
+//           d a s w monstre qui fait des allers-retours (depart vers la droite, la gauche, le bas, le haut),
+//           D A S W monstre qui tourne a droite quand il est bloque (il longe les murs)
 (function (root) {
   const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
   const SHOOT = { '>': 0, '<': 1, 'v': 2, '^': 3 };
+  const FOES = 'daswDASW';             // direction = indice % 4, tourneur = indice >= 4
+  const CW = [2, 3, 1, 0], CCW = [3, 2, 0, 1]; // quart de tour a droite / a gauche
 
   const MAPS = [
     ['#######',
@@ -291,7 +295,7 @@
      '#.#%i%%#.#',
      '#i%.@##.*#',
      '##########'],
-    // --- mode classique : a partir de CLASSIC_FROM ---
+    // --- salles variees ---
     ['##########',
      '#@iiii#ii#',
      '#iii#iiii#',
@@ -355,18 +359,132 @@
      '#.o.#.c.#####',
      '#..*#*..#####',
      '#############'],
+    // --- monstres : les deux premiers servent de tutoriel ---
+    ['#########',
+     '#@.#s#.*#',
+     '#..#.#..#',
+     '#.......#',
+     '#..#.#..#',
+     '#*.#.#.E#',
+     '#########'],
+    ['#########',
+     '#*.....*#',
+     '#.##.##.#',
+     '#.#####.#',
+     '#@..D..E#',
+     '#########'],
+    ['###########',
+     '#@........#',
+     '#.c.#####.#',
+     '#...d...*E#',
+     '###########'],
+    ['###########',
+     '#@o.~....*#',
+     '#...#s....#',
+     '#...#...aE#',
+     '###########'],
+    ['###########',
+     '#@..s..w.*#',
+     '#.........#',
+     '#*........#',
+     '#...w..s.E#',
+     '###########'],
+    ['#############',
+     '#@..........#',
+     '####.###.####',
+     '#*.d.......E#',
+     '#############'],
+    ['######v######',
+     '#@.o........#',
+     '#..s.....w..#',
+     '#*....c....*#',
+     '#..w.....s..#',
+     '#.....E.....#',
+     '#############'],
+    ['#########',
+     '#@%%%%*.#',
+     '#%##%##.#',
+     '#%%*%%.s#',
+     '#%##%##.#',
+     '#*%%%%.E#',
+     '#########'],
+    ['###############',
+     '#@.s...s...s.*#',
+     '#.............#',
+     '#.....*.*.....#',
+     '#.............#',
+     '#*...w...w...E#',
+     '###############'],
+    ['#############',
+     '#@....#....*#',
+     '#.###.#.###.#',
+     '#.#*..D...#.#',
+     '#.###.#.###.#',
+     '#.....#....E#',
+     '#############'],
+    ['#############',
+     '#@....a....r#',
+     '#...........#',
+     '#####R#######',
+     '#*..d......b#',
+     '#...........#',
+     '#########B###',
+     '#########.E.#',
+     '#############'],
+    ['#############',
+     '#*..#...#..@#',
+     '#.E.=.o.~.c.#',
+     '#..A#...#...#',
+     '######~###=##',
+     '#####D..#...#',
+     '#####.c.#.o.#',
+     '#####..*#*.A#',
+     '#############'],
+    ['#############',
+     '#@..#D..#..*#',
+     '#.o.R...=...#',
+     '#.r.#.c.#..A#',
+     '##~###.###B##',
+     '#..b#...#...#',
+     '#*..=.c.~.E.#',
+     '#...#S..#...#',
+     '#############'],
+    ['#############',
+     '#@..#D..#..*#',
+     '#.o.~.c.=...#',
+     '#...#...#.A.#',
+     '##=###~###=##',
+     '#...#...#...#',
+     '#.c.=.o.~.c.#',
+     '#*.S#...#..b#',
+     '######B######',
+     '#####*.D#####',
+     '#####..E#####',
+     '#############'],
+    ['#############',
+     '#@..#..*#...#',
+     '#.c.~.o.=.r.#',
+     '#...#...#..A#',
+     '##=###~###R##',
+     '#D..#...#...#',
+     '#.o.=.c.#.b.#',
+     '#*..#...#..*#',
+     '######B######',
+     '#####..D#####',
+     '#####*.E#####',
+     '#############'],
   ];
-  const CLASSIC_FROM = 37;
   // Nombre minimal de coups, calcule par solve() et verifie par test.js.
   const PARS = [10, 5, 18, 25, 14, 10, 22, 20, 20, 10, 50, 10, 24, 8, 6, 5, 11, 16, 14, 39, 41, 34, 54, 58, 68, 60, 92, 18, 24, 54, 19, 56, 26, 24, 24, 26, 24,
-    7, 9, 12, 14, 19, 19, 25, 32, 33, 42];
+    7, 9, 12, 14, 19, 19, 25, 32, 33, 42,
+    18, 18, 12, 12, 19, 22, 23, 24, 32, 34, 45, 50, 54, 65, 75];
 
   const cache = {};
   const level = n => cache[n] || (cache[n] = parse(MAPS[n], PARS[n]));
   function parse(rows, par) {
     const h = rows.length, w = Math.max(...rows.map(r => r.length));
     const lv = { w, h, tiles: [], items: [], itemAt: {}, gems: [], gemMask: 0, objs: {}, shooters: [], shootAt: {},
-      plates: [], doors: { r: [], b: [] }, twin: {}, start: 0, par: par || 0 };
+      plates: [], doors: { r: [], b: [] }, twin: {}, enemies: [], start: 0, par: par || 0 };
     const tele = {};
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const ch = rows[y][x] || ' ', c = y * w + x;
@@ -379,6 +497,7 @@
         lv.itemAt[c] = lv.items.length; lv.items.push({ c, t: ch });
       }
       else if (ch === 'o' || ch === 'c') lv.objs[c] = ch;
+      else if (FOES.includes(ch)) { const k = FOES.indexOf(ch); lv.enemies.push({ c, d: k % 4, turn: k >= 4 }); }
       if (t === '_') lv.plates.push(c);
       if (t === 'R' || t === 'B') lv.doors[t.toLowerCase()].push(c);
       if (t === '1' || t === '2') { if (t in tele) { lv.twin[c] = tele[t]; lv.twin[tele[t]] = c; } else tele[t] = c; }
@@ -389,8 +508,10 @@
 
   // Etat : p = case du joueur, g = masque des objets a ramasser restants (gemmes et cles),
   // o = objets poussables {case: 'o'|'c'}, f = cases transformees {case: 1} :
-  // liquide comble, porte ouverte ou dalle effondree selon la tuile.
-  const init = lv => ({ p: lv.start, g: (1 << lv.items.length) - 1, o: lv.objs, f: {}, push: null, path: [], dead: null });
+  // liquide comble, porte ouverte ou dalle effondree selon la tuile,
+  // e = monstres [{c: case, d: direction}], dans l'ordre de lv.enemies.
+  const init = lv => ({ p: lv.start, g: (1 << lv.items.length) - 1, o: lv.objs, f: {},
+    e: lv.enemies.map(m => ({ c: m.c, d: m.d })), push: null, path: [], dead: null });
   const won = (lv, s) => !s.dead && (s.g & lv.gemMask) === 0 && lv.tiles[s.p] === 'E';
   const isDoor = t => t === 'R' || t === 'B';
   const hasItem = (lv, g, c) => lv.itemAt[c] !== undefined && ((g >> lv.itemAt[c]) & 1) === 1;
@@ -419,16 +540,37 @@
   }
   const hit = (lv, s) => lv.shooters.find(sh => line(lv, s, sh).includes(s.p)) || null;
 
+  const nbd = (lv, c, d) => {
+    const x = c % lv.w + DIRS[d][0], y = ((c / lv.w) | 0) + DIRS[d][1];
+    return x < 0 || y < 0 || x >= lv.w || y >= lv.h ? -1 : y * lv.w + x;
+  };
+  // Chaque monstre avance d'une case apres le coup du joueur (en p). Murs, liquides, trous, objets,
+  // portes et grilles fermees l'arretent : il fait alors demi-tour, ou tourne a droite s'il longe les murs.
+  // Il ne glisse pas sur la glace, ne prend pas les teleporteurs et n'abime pas les dalles.
+  function moveEnemies(lv, o, f, p, e) {
+    const open = pressed(lv, o, p);
+    return e.map((m, i) => {
+      const tries = lv.enemies[i].turn ? [m.d, CW[m.d], CCW[m.d], m.d ^ 1] : [m.d, m.d ^ 1];
+      for (const d of tries) {
+        const n = nbd(lv, m.c, d), t = n < 0 ? '#' : lv.tiles[n];
+        if (n >= 0 && !fixed(lv, f, n) && !o[n] && !(isDoor(t) && !f[n]) && !(t === 'G' && !open)) return { c: n, d };
+      }
+      return m;
+    });
+  }
+
   // Un coup dans la direction d. Renvoie le nouvel etat, ou null si le coup est impossible.
   // - Rocher dans la lave et caisse dans l'eau comblent la case ; l'inverse detruit l'objet.
   // - Sur la glace, joueur et objets glissent jusqu'au premier obstacle.
   // - Un teleporteur envoie sur son jumeau si celui-ci est libre.
   // - Une dalle fragile s'effondre quand le joueur la quitte.
-  // path = cases traversees par le joueur ; dead = statue qui le touche, sinon null.
+  // - Les monstres bougent ensuite : marcher sur l'un d'eux ou se faire rejoindre est fatal.
+  // path = cases traversees par le joueur ; dead = statue qui le touche, { enemy: true } pour un monstre, sinon null.
   function step(lv, s, d) {
     const w = lv.w, [dx, dy] = DIRS[d];
     const nb = c => { const x = c % w + dx, y = ((c / w) | 0) + dy; return x < 0 || y < 0 || x >= w || y >= lv.h ? -1 : y * w + x; };
     let o = s.o, f = s.f, g = s.g, push = null;
+    const E = s.e || [], foe = c => E.some(m => m.c === c);
     const c0 = nb(s.p);
     if (c0 < 0 || fixed(lv, f, c0)) return null;
 
@@ -438,7 +580,7 @@
       let pos = c0, fate = 'move', tp = false;
       for (;;) {
         const n = nb(pos), t = n < 0 ? '#' : lv.tiles[n];
-        if (t === '#' || t === ' ' || t === 'E' || o[n] || hasItem(lv, g, n) || (isDoor(t) && !f[n])
+        if (t === '#' || t === ' ' || t === 'E' || o[n] || foe(n) || hasItem(lv, g, n) || (isDoor(t) && !f[n])
           || (t === '%' && f[n]) || (t === 'G' && !pressed(lv, o, s.p))) break;
         pos = n;
         if ((t === '~' || t === '=') && !f[n]) {
@@ -475,10 +617,16 @@
       if (c < 0) break;
     }
     if (!path.length) return null;
-    return { p: pos, g, o, f, push, path, dead };
+    let e = E;
+    if (E.length) {
+      if (!dead && path.some(foe)) dead = { enemy: true };
+      e = moveEnemies(lv, o, f, pos, E);
+      if (!dead && e.some(m => m.c === pos)) dead = { enemy: true };
+    }
+    return { p: pos, g, o, f, e, push, path, dead };
   }
 
-  const key = s => s.p + '|' + s.g + '|' + Object.keys(s.o).map(k => k + s.o[k]).join() + '|' + Object.keys(s.f).join();
+  const key = s => s.p + '|' + s.g + '|' + Object.keys(s.o).map(k => k + s.o[k]).join() + '|' + Object.keys(s.f).join() + '|' + s.e.map(m => m.c * 4 + m.d).join();
 
   // BFS : nombre minimal de coups, -1 si insoluble (ou au-dela de max etats).
   function solve(lv, max = 3e6) {
@@ -502,6 +650,6 @@
     return -1;
   }
 
-  const api = { DIRS, level, parse, init, step, won, line, gatesOpen, keysHeld, solve, COUNT: MAPS.length, CLASSIC_FROM };
+  const api = { DIRS, level, parse, init, step, won, line, gatesOpen, keysHeld, solve, COUNT: MAPS.length };
   if (typeof module !== 'undefined') module.exports = api; else root.GemLogic = api;
 })(this);

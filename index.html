@@ -46,23 +46,13 @@
   .lvls button { min-width:70px; display:flex; flex-direction:column; align-items:center; gap:2px; background:var(--bg); }
   .lvls b { font-size:17px; }
   .lvls i { font-style:normal; font-size:12px; color:var(--dim); }
-  #modes { display:flex; gap:14px; flex-wrap:wrap; justify-content:center; width:min(660px,100%); }
-  #modes[hidden] { display:none; }
-  #modes button { flex:1 1 260px; padding:22px 16px; display:flex; flex-direction:column; gap:6px; align-items:center; }
-  #modes b { font-size:20px; color:var(--accent); }
-  #modes i { font-style:normal; font-size:14px; color:var(--dim); }
   .lvls em { font-style:normal; font-size:13px; color:#ffd166; letter-spacing:1px; }
 </style>
 </head>
 <body>
 <div id="menu">
   <h1>Chasse aux <span>Gemmes</span></h1>
-  <p id="menuSub"></p>
-  <div id="modes">
-    <button data-m="0"><b>Mode original</b><i>Les niveaux de Chasse aux Gemmes, rangés par difficulté.</i></button>
-    <button data-m="1"><b>Mode classique</b><i>Une suite de salles à enchaîner dans l'ordre.</i></button>
-  </div>
-  <button id="bModes">◀ Changer de mode</button>
+  <p>Choisis un niveau !</p>
   <div id="cats" style="display:contents"></div>
   <a class="gh" href="https://github.com/guillaumejay/chasse-aux-gemmes" target="_blank" rel="noopener">Code source sur GitHub</a>
 </div>
@@ -119,6 +109,8 @@ Object.assign(HINTS, {
   13: 'Sur la glace, on glisse jusqu\'au premier obstacle. Les objets aussi.',
   15: 'Un téléporteur envoie sur son jumeau, objets compris.',
   17: 'Les dalles fissurées s\'effondrent derrière toi.',
+  47: 'Le monstre violet fait des allers-retours : un pas à chacun de tes pas. Ne le touche pas !',
+  48: 'Le monstre orange longe les murs et tourne quand il est bloqué. Trouve un abri pour le laisser passer.',
 });
 
 // Categories du menu : le tutoriel regroupe les niveaux qui expliquent une regle,
@@ -129,24 +121,16 @@ const CATS = [
   { name: 'Moyens', desc: 'De 30 à 60 coups.', ids: [] },
   { name: 'Difficiles', desc: 'Plus de 60 coups.', ids: [] },
 ];
-for (let i = 0; i < L.CLASSIC_FROM; i++) {
+for (let i = 0; i < L.COUNT; i++) {
   const par = L.level(i).par;
   CATS[HINTS[i] ? 0 : par < 30 ? 1 : par <= 60 ? 2 : 3].ids.push(i);
 }
 for (const c of CATS.slice(1)) c.ids.sort((a, b) => L.level(a).par - L.level(b).par);
-// Deux modes : l'original (categories ci-dessus) et le classique (une seule suite, dans l'ordre).
-const CLASSIC = [{ name: 'Classique', desc: 'Dix salles, de la plus courte à la plus longue.',
-  ids: Array.from({ length: L.COUNT - L.CLASSIC_FROM }, (_, k) => L.CLASSIC_FROM + k) }];
-const MODES = [CATS, CLASSIC];
-const catOf = i => MODES.flat().find(c => c.ids.includes(i));
+const catOf = i => CATS.find(c => c.ids.includes(i));
 const stars = n => n ? '★'.repeat(n) + '☆'.repeat(3 - n) : '☆☆☆';
 
-// mode : 0 original, 1 classique, absent = ecran de choix du mode
-function showMenu(mode) {
-  const pick = mode === undefined;
-  $('modes').hidden = !pick; $('bModes').hidden = pick;
-  $('menuSub').textContent = pick ? 'Choisis un mode de jeu !' : 'Choisis un niveau !';
-  $('cats').innerHTML = pick ? '' : MODES[mode].map(c => {
+function showMenu() {
+  $('cats').innerHTML = CATS.map(c => {
     const done = c.ids.filter(i => save.best[i]).length;
     return '<div class="cat"><h2>' + c.name + '<span>' + done + ' / ' + c.ids.length + ' réussis</span></h2><p>' + c.desc + '</p><div class="lvls">'
       + c.ids.map((i, k) => '<button data-i="' + i + '"><b>' + (k + 1) + '</b><i>' + L.level(i).par + ' coups</i><em>' + stars(save.best[i]) + '</em></button>').join('')
@@ -225,9 +209,10 @@ function victory() {
 
 function killed() {
   dead = true;
-  $('winTitle').textContent = 'Aïe, une flèche !';
+  $('winTitle').textContent = st.dead.enemy ? 'Aïe, un monstre !' : 'Aïe, une flèche !';
   $('stars').textContent = '';
-  $('winText').textContent = 'Les statues tirent en ligne droite : abrite-toi derrière un rocher ou une caisse.';
+  $('winText').textContent = st.dead.enemy ? 'Les monstres avancent d\'une case à chacun de tes pas : observe leur trajet avant de passer.'
+    : 'Les statues tirent en ligne droite : abrite-toi derrière un rocher ou une caisse.';
   $('bNext').textContent = 'Annuler ce pas';
   $('win').hidden = false;
 }
@@ -378,6 +363,26 @@ function drawRock(cx, cy) {
   ctx.fillStyle = '#c4c4d4'; ctx.beginPath(); ctx.ellipse(cx - r * .3, y - r * .36, r * .3, r * .2, -.5, 0, 7); ctx.fill();
   ctx.strokeStyle = '#5a5a6a'; ctx.lineWidth = Math.max(1, TW * .015);
   ctx.beginPath(); ctx.moveTo(cx + r * .1, y + r * .1); ctx.lineTo(cx + r * .4, y + r * .3); ctx.lineTo(cx + r * .35, y + r * .55); ctx.stroke();
+}
+
+// Monstre : une boule a cornes, violette (allers-retours) ou orange (longe les murs).
+function drawFoe(cx, cy, turn, time, i) {
+  const u = TW, y = cy - u * (.2 + .025 * Math.abs(Math.sin(time * 6 + i))), r = u * .2;
+  const [A, B, C] = turn ? ['#e8792b', '#f6a45a', '#a94f12'] : ['#8a4fd0', '#b184ea', '#5a2c96'];
+  ctx.fillStyle = 'rgba(0,0,0,.28)';
+  ctx.beginPath(); ctx.ellipse(cx, cy, u * .2, TH * .2, 0, 0, 7); ctx.fill();
+  poly([[cx - r * .8, y - r * .5], [cx - r * 1.05, y - r * 1.45], [cx - r * .3, y - r * .9]], C);
+  poly([[cx + r * .8, y - r * .5], [cx + r * 1.05, y - r * 1.45], [cx + r * .3, y - r * .9]], C);
+  ctx.fillStyle = A; ctx.beginPath(); ctx.ellipse(cx, y, r, r * .92, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = B; ctx.beginPath(); ctx.ellipse(cx - r * .2, y - r * .3, r * .6, r * .42, -.3, 0, 7); ctx.fill();
+  for (const k of [-1, 1]) {
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(cx + k * r * .38, y - r * .08, r * .26, 0, 7); ctx.fill();
+    ctx.fillStyle = '#1d1026'; ctx.beginPath(); ctx.arc(cx + k * r * .38, y - r * .02, r * .12, 0, 7); ctx.fill();
+  }
+  ctx.strokeStyle = '#1d1026'; ctx.lineWidth = Math.max(1, u * .02); ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(cx - r * .7, y - r * .5); ctx.lineTo(cx - r * .15, y - r * .3);
+  ctx.moveTo(cx + r * .7, y - r * .5); ctx.lineTo(cx + r * .15, y - r * .3); ctx.stroke();
+  poly([[cx - r * .4, y + r * .42], [cx + r * .4, y + r * .42], [cx + r * .2, y + r * .62], [cx, y + r * .45], [cx - r * .2, y + r * .62]], '#fff');
 }
 
 function drawCrate(cx, cy) {
@@ -559,6 +564,10 @@ function draw(time) {
     const [mx, my] = n ? lerpCell(q.from, q.to, Math.min(1, anim.t / n)) : cellXY(anim.t < .5 ? q.from : q.to);
     movers.push({ x: mx, y: my, kind: q.kind });
   }
+  st.e.forEach((m, i) => { // les monstres font leur pas en meme temps que le premier pas du joueur
+    const [ex, ey] = anim ? lerpCell(anim.prev.e[i].c, m.c, Math.min(1, anim.t)) : cellXY(m.c);
+    movers.push({ x: ex, y: ey, kind: 'e', turn: lv.enemies[i].turn, i });
+  });
   movers.sort((a, b) => a.x + a.y - b.x - b.y);
 
   for (let d = 0; d <= w + h - 2; d++) {
@@ -575,7 +584,9 @@ function draw(time) {
     }
     for (const m of movers) if (Math.floor(m.x + m.y + 1e-6) === d) {
       const [cx, cy] = iso(m.x, m.y);
-      if (m.kind === '@') drawPlayer(cx, cy, time); else (m.kind === 'o' ? drawRock : drawCrate)(cx, cy);
+      if (m.kind === '@') drawPlayer(cx, cy, time);
+      else if (m.kind === 'e') drawFoe(cx, cy, m.turn, time, m.i);
+      else (m.kind === 'o' ? drawRock : drawCrate)(cx, cy);
     }
   }
   if (shot) drawArrow(shot.from, shot.to, Math.min(1, shot.t));
@@ -588,7 +599,7 @@ function frame(ms) {
     anim.t += dt * SPEED * (anim.n > 1 ? 1.8 : 1);
     if (anim.t >= anim.n) {
       anim = null;
-      if (st.dead) { queued = null; shot = { t: 0, from: st.dead.c, to: st.p }; }
+      if (st.dead) { queued = null; if (st.dead.enemy) killed(); else shot = { t: 0, from: st.dead.c, to: st.p }; }
       else if (L.won(lv, st)) victory();
       else if (queued !== null) { const d = queued; queued = null; move(d); }
     }
@@ -606,7 +617,7 @@ function frame(ms) {
 const KEYS = { ArrowRight: 0, d: 0, ArrowLeft: 1, q: 1, a: 1, ArrowDown: 2, s: 2, ArrowUp: 3, z: 3, w: 3 };
 addEventListener('keydown', e => {
   if (!$('menu').hidden) return;
-  if (e.key === 'Escape') return showMenu(modeOf(li));
+  if (e.key === 'Escape') return showMenu();
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (k in KEYS) { e.preventDefault(); move(KEYS[k]); }
   else if (k === 'Backspace' || k === 'u') undo();
@@ -628,11 +639,8 @@ $('bReset').onclick = () => start(li);
 const near = k => { const ids = catOf(li).ids; return ids[ids.indexOf(li) + k]; }; // voisin dans la categorie
 $('bPrev').onclick = () => start(near(-1));
 $('bFwd').onclick = () => start(near(1));
-const modeOf = i => +(i >= L.CLASSIC_FROM);
-$('bMenu').onclick = () => showMenu(modeOf(li));
-$('bModes').onclick = () => showMenu();
-document.querySelectorAll('#modes button').forEach(b => b.onclick = () => showMenu(+b.dataset.m));
-$('bNext').onclick = () => dead ? undo() : near(1) === undefined ? showMenu(modeOf(li)) : start(near(1));
+$('bMenu').onclick = showMenu;
+$('bNext').onclick = () => dead ? undo() : near(1) === undefined ? showMenu() : start(near(1));
 addEventListener('resize', resize);
 
 start(Math.min(save.last || 0, L.COUNT - 1));

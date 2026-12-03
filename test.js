@@ -31,3 +31,14 @@ for (let n = 0; n < L.COUNT; n++) {
   pars.push(p);
 }
 console.log('OK', L.COUNT, 'niveaux, pas minimaux : [' + pars.join(', ') + ']');
+
+// monstres : le violet (niveau 48) fait des allers-retours dans sa colonne, et le toucher est fatal
+const le = L.level(47);
+let e = L.init(le);
+assert.strictEqual(le.enemies.length, 1);
+const col = e.e[0].c % le.w, seen = new Set();
+for (const d of [2, 3, 2, 3, 2, 3, 2, 3]) { e = L.step(le, e, d); assert.strictEqual(e.dead, null); assert.strictEqual(e.e[0].c % le.w, col); seen.add(e.e[0].c); }
+assert.strictEqual(seen.size, 5, 'patrouille de 5 cases');
+const foe = L.parse(['####', '#@a#', '####']);
+assert(L.step(foe, L.init(foe), 0).dead.enemy, 'marcher sur un monstre');
+console.log('OK monstres');
