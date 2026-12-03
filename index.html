@@ -46,13 +46,23 @@
   .lvls button { min-width:70px; display:flex; flex-direction:column; align-items:center; gap:2px; background:var(--bg); }
   .lvls b { font-size:17px; }
   .lvls i { font-style:normal; font-size:12px; color:var(--dim); }
+  #modes { display:flex; gap:14px; flex-wrap:wrap; justify-content:center; width:min(660px,100%); }
+  #modes[hidden] { display:none; }
+  #modes button { flex:1 1 260px; padding:22px 16px; display:flex; flex-direction:column; gap:6px; align-items:center; }
+  #modes b { font-size:20px; color:var(--accent); }
+  #modes i { font-style:normal; font-size:14px; color:var(--dim); }
   .lvls em { font-style:normal; font-size:13px; color:#ffd166; letter-spacing:1px; }
 </style>
 </head>
 <body>
 <div id="menu">
   <h1>Chasse aux <span>Gemmes</span></h1>
-  <p>Choisis un niveau !</p>
+  <p id="menuSub"></p>
+  <div id="modes">
+    <button data-m="0"><b>Mode original</b><i>Les niveaux de Chasse aux Gemmes, rangés par difficulté.</i></button>
+    <button data-m="1"><b>Mode classique</b><i>Une suite de salles à enchaîner dans l'ordre.</i></button>
+  </div>
+  <button id="bModes">◀ Changer de mode</button>
   <div id="cats" style="display:contents"></div>
   <a class="gh" href="https://github.com/guillaumejay/chasse-aux-gemmes" target="_blank" rel="noopener">Code source sur GitHub</a>
 </div>
@@ -119,16 +129,24 @@ const CATS = [
   { name: 'Moyens', desc: 'De 30 à 60 coups.', ids: [] },
   { name: 'Difficiles', desc: 'Plus de 60 coups.', ids: [] },
 ];
-for (let i = 0; i < L.COUNT; i++) {
+for (let i = 0; i < L.CLASSIC_FROM; i++) {
   const par = L.level(i).par;
   CATS[HINTS[i] ? 0 : par < 30 ? 1 : par <= 60 ? 2 : 3].ids.push(i);
 }
 for (const c of CATS.slice(1)) c.ids.sort((a, b) => L.level(a).par - L.level(b).par);
-const catOf = i => CATS.find(c => c.ids.includes(i));
+// Deux modes : l'original (categories ci-dessus) et le classique (une seule suite, dans l'ordre).
+const CLASSIC = [{ name: 'Classique', desc: 'Dix salles, de la plus courte à la plus longue.',
+  ids: Array.from({ length: L.COUNT - L.CLASSIC_FROM }, (_, k) => L.CLASSIC_FROM + k) }];
+const MODES = [CATS, CLASSIC];
+const catOf = i => MODES.flat().find(c => c.ids.includes(i));
 const stars = n => n ? '★'.repeat(n) + '☆'.repeat(3 - n) : '☆☆☆';
 
-function showMenu() {
-  $('cats').innerHTML = CATS.map(c => {
+// mode : 0 original, 1 classique, absent = ecran de choix du mode
+function showMenu(mode) {
+  const pick = mode === undefined;
+  $('modes').hidden = !pick; $('bModes').hidden = pick;
+  $('menuSub').textContent = pick ? 'Choisis un mode de jeu !' : 'Choisis un niveau !';
+  $('cats').innerHTML = pick ? '' : MODES[mode].map(c => {
     const done = c.ids.filter(i => save.best[i]).length;
     return '<div class="cat"><h2>' + c.name + '<span>' + done + ' / ' + c.ids.length + ' réussis</span></h2><p>' + c.desc + '</p><div class="lvls">'
       + c.ids.map((i, k) => '<button data-i="' + i + '"><b>' + (k + 1) + '</b><i>' + L.level(i).par + ' coups</i><em>' + stars(save.best[i]) + '</em></button>').join('')
@@ -588,7 +606,7 @@ function frame(ms) {
 const KEYS = { ArrowRight: 0, d: 0, ArrowLeft: 1, q: 1, a: 1, ArrowDown: 2, s: 2, ArrowUp: 3, z: 3, w: 3 };
 addEventListener('keydown', e => {
   if (!$('menu').hidden) return;
-  if (e.key === 'Escape') return showMenu();
+  if (e.key === 'Escape') return showMenu(modeOf(li));
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (k in KEYS) { e.preventDefault(); move(KEYS[k]); }
   else if (k === 'Backspace' || k === 'u') undo();
@@ -610,8 +628,11 @@ $('bReset').onclick = () => start(li);
 const near = k => { const ids = catOf(li).ids; return ids[ids.indexOf(li) + k]; }; // voisin dans la categorie
 $('bPrev').onclick = () => start(near(-1));
 $('bFwd').onclick = () => start(near(1));
-$('bMenu').onclick = showMenu;
-$('bNext').onclick = () => dead ? undo() : near(1) === undefined ? showMenu() : start(near(1));
+const modeOf = i => +(i >= L.CLASSIC_FROM);
+$('bMenu').onclick = () => showMenu(modeOf(li));
+$('bModes').onclick = () => showMenu();
+document.querySelectorAll('#modes button').forEach(b => b.onclick = () => showMenu(+b.dataset.m));
+$('bNext').onclick = () => dead ? undo() : near(1) === undefined ? showMenu(modeOf(li)) : start(near(1));
 addEventListener('resize', resize);
 
 start(Math.min(save.last || 0, L.COUNT - 1));

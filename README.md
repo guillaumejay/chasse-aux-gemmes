@@ -34,7 +34,9 @@ Le personnage avance d'une case à la fois. Rien ne presse : tout se joue au tou
 
 ## Niveaux
 
-37 niveaux, rangés dans le menu selon leur nombre minimal de coups. On peut passer d'un niveau à l'autre sans les finir.
+47 niveaux, répartis en deux modes à choisir au démarrage. On peut passer d'un niveau à l'autre sans les finir.
+
+**Mode original** : 37 niveaux, rangés dans le menu selon leur nombre minimal de coups.
 
 | Catégorie | Critère | Niveaux |
 |---|---|---|
@@ -42,6 +44,8 @@ Le personnage avance d'une case à la fois. Rien ne presse : tout se joue au tou
 | Simples | moins de 30 coups | 15 |
 | Moyens | de 30 à 60 coups | 9 |
 | Difficiles | plus de 60 coups | 2 |
+
+**Mode classique** : 10 salles à enchaîner dans l'ordre, de la plus courte (7 coups) à la plus longue (42 coups). Ce sont des salles nouvelles, propres à ce projet, pas celles de Rich Diamond.
 
 ## Développement
 
