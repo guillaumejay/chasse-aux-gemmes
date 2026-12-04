@@ -82,9 +82,13 @@ Le site est servi par GitHub Pages depuis la branche `main`.
 
 ## Comment ce jeu a été fait
 
-Tout le code a été écrit par **Claude Fable 5.2** (`claude-fable-5-2`), le modèle d'Anthropic, piloté dans Claude Code. Aucune ligne n'a été écrite à la main : le jeu est le résultat d'une conversation.
+Aucune ligne n'a été écrite à la main : le jeu est le résultat de trois sessions de conversation avec deux modèles différents.
 
-Chiffres relevés dans les journaux des deux sessions Claude Code (22-23 novembre et 3 décembre 2026). Ne sont comptés que les prompts qui changent le jeu : la mise en place, les opérations git, les questions et la rédaction de ce README sont laissées de côté.
+### Sessions 1 et 2 — Création du jeu et du Mode Original (22-23 novembre et 3 décembre 2026)
+
+Le jeu initial et les 62 niveaux du Mode Original ont été écrits par **Claude Fable 5.2** (`claude-fable-5-2`), piloté dans Claude Code.
+
+Chiffres relevés dans les journaux des deux sessions Claude Code. Ne sont comptés que les prompts qui changent le jeu : la mise en place, les opérations git, les questions et la rédaction de ce README sont laissées de côté.
 
 | Mesure | Valeur |
 |---|---|
@@ -121,3 +125,31 @@ Les 14 prompts comptés, dans l'ordre :
 | 14 | Monstres, 15 niveaux avec monstres, fusion des deux modes | 8,9 min |
 
 Laissés de côté : une question sur les éléments à ajouter, une discussion sur l'hommage au jeu d'origine, l'ouverture du dépôt, trois demandes de commit et push, et les demandes de rédaction ou de mise à jour de ce README.
+
+### Session 3 — Mode Classique (80 niveaux Rich Diamond) et refactorisation (3-4 décembre 2026)
+
+L'extraction de l'image CD-ROM de Rich Diamond (1999), la rétro-ingénierie des formats propriétaires (`cceng.exe`, compression Huffman `0xCA`, RLE `.lvs`, table de tuiles `.byt`), l'implémentation de toutes les mécaniques classiques, l'import des 80 niveaux officiels et la refactorisation modulaire dans `src/` ont été réalisés par **Gemini 4 Neon**, piloté dans Antigravity CLI.
+
+Chiffres relevés dans le journal de la session (hors opérations git et mise à jour de ce README) :
+
+| Mesure | Valeur |
+|---|---|
+| Prompts comptés | 7 |
+| Temps de travail du modèle | environ 46 minutes |
+| Tokens générés (sortie) | 225 101 |
+| Tokens lus depuis le cache | 28 117 020 |
+| Tokens d'entrée hors cache | 990 645 |
+
+Les 7 prompts comptés, dans l'ordre :
+
+| # | Demande | Temps de travail |
+|---|---|---|
+| 1 | Extraire les fichiers de l'image CD-ROM brute (`Rich Diamond.img`) | 2,9 min |
+| 2 | Récupérer les niveaux de Rich Diamond (décodage Huffman, RLE et table des tuiles) | 3,5 min |
+| 3 | Proposition d'ajout d'un désassembleur (envoyé pendant le n° 2, décodage terminé sans outil externe) | 4,8 min |
+| 4 | Séparer le menu en deux modes, lister les 80 niveaux et adapter les premiers niveaux jouables | 1,6 min |
+| 5 | Précision des noms (Original / Classique) et validation des 6 premiers niveaux classiques | 9,4 min |
+| 6 | `/goal` : implémenter les 80 niveaux originels, toutes les mécaniques manquantes et refactoriser le code | 21,3 min |
+| 7 | Reprise après redémarrage serveur (finalisation des tests et audit complet des 38 746 tuiles) | 2,2 min |
+
+Laissés de côté : la demande de commit/push et cette mise à jour du README.
