@@ -1,11 +1,12 @@
 # Chasse aux Gemmes
 
-Un jeu de puzzle HTML5 en vue isométrique.
+Un jeu de puzzle HTML5 en vue isométrique proposant deux modes :
+- **Mode Original** : 62 niveaux créés sur mesure, rangés par difficulté.
+- **Mode Classique** : les **80 niveaux officiels de Rich Diamond (1999)** avec toutes leurs mécaniques d'origine.
+
 On ramasse toutes les gemmes d'un niveau, puis on rejoint la sortie, en poussant rochers et caisses au bon endroit.
 
 **Jouer :** https://guillaumejay.github.io/chasse-aux-gemmes/
-
-Jeu totalement inspiré de Rich Diamond, dans la tradition des jeux de réflexion « à pousser » : nom, niveaux et graphismes sont propres à ce projet.
 
 ## Règles
 
@@ -14,15 +15,19 @@ Le personnage avance d'une case à la fois. Rien ne presse : tout se joue au tou
 | Élément | Règle |
 |---|---|
 | Gemmes et sortie | La sortie s'illumine quand toutes les gemmes sont ramassées. |
-| Rocher | Poussé dans la lave, il la comble. Dans l'eau, il coule. |
-| Caisse | Poussée dans l'eau, elle flotte et fait un pont. Dans la lave, elle brûle. |
-| Statues | Elles tirent des flèches en ligne droite. Un rocher ou une caisse sur la ligne protège ce qui est derrière. |
-| Clés et portes | Une clé ouvre une porte de sa couleur (rouge ou bleue), une seule fois. |
-| Plaques et grilles | La grille reste ouverte tant que quelque chose pèse sur la plaque. |
-| Glace | On glisse jusqu'au premier obstacle. Les objets poussés aussi. |
+| Rocher | Comble la lave et les trous, coule dans l'eau. En mode Classique, un rocher s'amorce quand on passe dessous et tombe au tour suivant. |
+| Caisse | Flotte sur l'eau (fait un pont) et comble les trous, brûle dans la lave. En mode Classique, certaines caisses cachent une clé dessous. |
+| Statues / Flèches | En mode Original, les statues tirent en ligne droite (un objet protège). En mode Classique, les flèches (`<` `>`) sont poussables et se lancent quand on passe devant elles. |
+| Pentes & bascules | En mode Classique, `/` et `\` dévient rochers et flèches à 90° ; les bascules (`l`/`r`) dévient puis pivotent. |
+| Bombes & murs cassables | Les bombes explosent en 3×3 (réaction en chaîne) et détruisent les murs fissurés (`b`). Les murs temporisés (`d`/`e`) s'effondrent au bout de 3 ou 10 tours. |
+| Pilules de force | Donnent 15 tours de super-force : pousser plusieurs objets d'un coup, casser les murs fissurés en 1 coup et écraser les monstres. |
+| Herbe, treillis & rebondisseurs | L'herbe est mangée en marchant dessus mais bloque les objets. Le treillis laisse passer le personnage mais bloque objets et monstres. Les rebondisseurs stoppent les glissades. |
+| Clés et portes | Jusqu'à 4 couleurs (rouge, bleue, verte, jaune), plus des portes libres et des portes à sens unique. |
+| Plaques et grilles | En mode Original, toutes les plaques ouvrent la grille. En mode Classique, 8 canaux colorés indépendants activables par le joueur, un objet ou un monstre. |
+| Glace, glace fine & dalles fragiles | On glisse jusqu'au premier obstacle. La glace fine se fissure puis casse en eau ; les dalles fragiles s'effondrent derrière toi. |
+| Cases cachées | Les cases `?` (sol, mur, gemme, glace, rebondisseur) se révèlent dès qu'on s'en approche. |
 | Téléporteurs | On ressort sur le jumeau, objets compris, sauf s'il est occupé. |
-| Dalles fragiles | Elles s'effondrent quand on les quitte. |
-| Monstres | Ils avancent d'une case à chacun de tes pas, sur un trajet fixe. Le violet fait des allers-retours, l'orange longe les murs et tourne quand il est bloqué. Les toucher est fatal. Un rocher ou une caisse leur barre la route. |
+| Monstres | Patrouilleurs, longeurs de murs, aliens, araignées (poursuivent et glissent sur la glace) et robots. |
 
 ## Commandes
 
@@ -31,11 +36,14 @@ Le personnage avance d'une case à la fois. Rien ne presse : tout se joue au tou
 | Se déplacer | Flèches ou ZQSD (← ↖, ↑ ↗, → ↘, ↓ ↙) | Glisser le doigt en diagonale, ou les quatre boutons |
 | Annuler un coup | Retour arrière ou U | Bouton Annuler |
 | Recommencer | R | Bouton Recommencer |
+| Zoom / Caméra | V | Bouton Zoom (Auto / Vue / Proche) |
 | Menu | Échap | Bouton Menu |
 
 ## Niveaux
 
-62 niveaux, rangés dans le menu selon leur nombre minimal de coups. On peut passer d'un niveau à l'autre sans les finir.
+### Mode Original (62 niveaux)
+
+62 niveaux créés, rangés dans le menu selon leur nombre minimal de coups. On peut passer d'un niveau à l'autre sans les finir.
 
 | Catégorie | Critère | Niveaux |
 |---|---|---|
@@ -46,21 +54,29 @@ Le personnage avance d'une case à la fois. Rien ne presse : tout se joue au tou
 
 15 de ces niveaux contiennent des monstres : 2 dans le tutoriel, 6 simples, 5 moyens et 2 difficiles.
 
-## Développement
+### Mode Classique (80 niveaux)
 
-Aucune dépendance, aucun build : trois fichiers.
+Les 80 niveaux officiels de Rich Diamond (1999), du niveau `#1 No Swimming` (`13×12`, 2 diamants) jusqu'au `#80 Test Of A Treasure Hunter` (`71×79`, 242 diamants), tous jouables avec recherche par titre/numéro et suivi caméra automatique pour les grandes cartes.
+
+## Architecture et développement
+
+Aucune dépendance, aucun build — fonctionne directement en ouvrant `index.html` ou via GitHub Pages :
 
 | Fichier | Rôle |
 |---|---|
-| `index.html` | Affichage (canvas), commandes, menu |
-| `logic.js` | Règles du jeu, niveaux, solveur |
-| `test.js` | Vérifie les règles et que chaque niveau est résoluble au nombre de coups annoncé |
+| `index.html` | Page HTML, styles et chargement des modules |
+| `src/constants.js` | Directions, tables de déviation, couleurs de clés et canaux de plaques |
+| `src/engine.js` | Moteur pur (règles Mode Original + Mode Classique + solveur BFS) |
+| `src/levels-original.js` | Les 62 niveaux du Mode Original, leurs pars et indices |
+| `src/levels-classic.js` | Les 80 niveaux officiels du Mode Classique et leurs indices |
+| `src/renderer.js` | Rendu Canvas 2D isométrique, culling et caméra/zoom |
+| `src/app.js` | Menu 2 modes, HUD, sauvegarde locale, commandes et boucle d'animation |
+| `logic.js` | Façade rétro-compatible (`GemLogic`) pour Node et le navigateur |
+| `test.js` | Suite de tests (62 niveaux originaux, mécaniques classiques, 80 niveaux classiques et rendu) |
 
 ```bash
 node test.js
 ```
-
-Les niveaux sont décrits en texte dans `logic.js` (légende en tête de fichier). Le solveur explore tous les coups possibles : un niveau n'entre dans le jeu que s'il trouve une solution, et le nombre de coups affiché est le minimum qu'il a trouvé. Cinq labyrinthes (glace, dalles fragiles) ont été choisis par recherche automatique parmi des milliers de tirages aléatoires ; les autres niveaux sont faits main.
 
 Le site est servi par GitHub Pages depuis la branche `main`.
 
