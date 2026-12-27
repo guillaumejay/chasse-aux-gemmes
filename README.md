@@ -27,7 +27,7 @@ Le personnage avance d'une case à la fois. Rien ne presse : tout se joue au tou
 | Glace, glace fine & dalles fragiles | On glisse jusqu'au premier obstacle. La glace fine se fissure puis casse en eau ; les dalles fragiles s'effondrent derrière toi. |
 | Cases cachées | Les cases `?` (sol, mur, gemme, glace, rebondisseur) se révèlent dès qu'on s'en approche. |
 | Téléporteurs | On ressort sur le jumeau, objets compris, sauf s'il est occupé. |
-| Monstres | Patrouilleurs, longeurs de murs, aliens, araignées (poursuivent et glissent sur la glace) et robots. |
+| Monstres | Patrouilleurs, longeurs de murs, aliens, araignées (poursuivent et glissent sur la glace) et robots (endormis hors de portée, ils se réveillent à 3 cases, poursuivent le joueur et le foudroient s'il reste collé à eux). |
 
 ## Commandes
 

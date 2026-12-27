@@ -187,6 +187,32 @@ const mkC = map => L.parseClassic({ id: 999, title: 'Test', map });
   sh = L.step(hid, sh, 0); assert(sh.rev[10], 'diamant cache revele a proximite');
   sh = L.step(hid, sh, 0); assert(sh.rev[11] && L.gemsLeft(hid, sh.g) === 0, 'diamant cache ramasse');
 }
+// 3j. Robot : regle lue dans le bytecode d'origine (RichDimd.byt). Il dort hors de portee, se reveille
+//     (un tour perdu), avance vers le joueur, et le zappe s'il reste colle a lui.
+{
+  const rb = mkC(['#########', '#@.....n#', '#########']);
+  let sr = L.init(rb);
+  sr = L.step(rb, sr, 0); sr = L.step(rb, sr, 0);
+  assert.strictEqual(sr.e[0].c, 16, 'robot endormi hors de portee (ecart > 3)');
+  sr = L.step(rb, sr, 0); assert.strictEqual(sr.e[0].c, 16, 'robot se reveille : un tour perdu');
+  sr = L.step(rb, sr, 4); assert.strictEqual(sr.e[0].c, 15, 'robot avance vers le joueur');
+  sr = L.step(rb, sr, 4); assert(sr.e[0].c === 14 && !sr.dead, 'robot colle au joueur : pas de mort immediate');
+  let esc = L.step(rb, sr, 1); esc = L.step(rb, esc, 1);
+  assert(esc && !esc.dead, 's\'eloigner evite le zap');
+  for (let k = 0; k < 4 && !sr.dead; k++) sr = L.step(rb, sr, 4);
+  assert(sr.dead && sr.dead.enemy === 'robot', 'rester colle au robot est fatal (zap)');
+  // Il ne marche pas sur un diamant
+  const gm = mkC(['######', '#@.$n#', '######']);
+  let sg = L.init(gm);
+  for (let k = 0; k < 6; k++) sg = L.step(gm, sg, 4);
+  assert(!sg.dead && sg.e[0].c === 10, 'robot bloque par un diamant');
+  // Il tombe dans un trou
+  const pt = mkC(['######', '#@.xn#', '######']);
+  let sq = L.init(pt);
+  for (let k = 0; k < 3; k++) sq = L.step(pt, sq, 4);
+  assert.strictEqual(sq.e.length, 0, 'robot tombe dans le trou');
+}
+
 // 3i. Demos enregistrees du jeu d'origine (save/demo.sav du CD, e/w/s/n = directions, p = passer) :
 //     rejouees coup par coup, elles ne doivent ni bloquer ni tuer le joueur.
 {

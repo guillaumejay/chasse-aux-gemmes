@@ -365,8 +365,83 @@
     }
   }
 
+  // --- Robot (Mode Classique) ---
+  // Regle lue dans le bytecode d'origine (RichDimd.byt, classe 0x0C, interprete par cceng.exe) :
+  //  - il dort tant que le joueur est hors de portee (|dx| <= 3, |dy| <= 3 et |dx|+|dy| <= 4) et se rendort s'il en sort ;
+  //  - a portee il se reveille (un tour perdu) puis avance d'une case vers le joueur : axe du plus grand ecart d'abord,
+  //    vertical a egalite, l'autre axe en repli ; parfaitement aligne, il ne contourne que si la diagonale est libre ;
+  //  - il ne marche que sur le sol nu, les cles, les plaques et les grilles ouvertes (jamais sur un diamant, une pilule,
+  //    l'herbe ou une porte), et meurt dans l'eau, la lave ou un trou ;
+  //  - colle au joueur (N, S, E, O) il ne lui marche pas dessus : il le "zappe" apres un delai si le joueur reste en place.
+  // Approximation : un "tick" du script d'origine = un tour de jeu ici (z = tours restants avant le zap).
+  function robotCell(lv, o, f, p, g, occupied, n) {
+    if (n < 0 || n === p || o[n] || occupied.has(n)) return false;
+    if (g !== undefined && hasItem(lv, g, n)) {
+      const it = lv.items[lv.itemAt[n]].t;
+      if (it === '*' || it === '!') return false;
+    }
+    const t = lv.tiles[n];
+    if (t === '.' || t === '?' || t === '_' || t === '-' || t === 'i' || t === 't' || t === '|' || t === '=' || t === '~' || t === 'x') return true;
+    if (t === ':') return !!f[n];
+    if (isBreakWall(t)) return (f[n] || 0) >= 3;
+    if (t === 'G') return doorOpen(lv, o, f, p, null, n);
+    return false;
+  }
+  const ROBOT_SIDES = [[3, 2], [3, 2], [0, 1], [0, 1]]; // contournement : N puis S pour E/O, E puis O pour N/S
+  function robotPlan(dx, dy) {
+    const ax = Math.abs(dx), ay = Math.abs(dy);
+    const H = dx > 0 ? 0 : 1, V = dy > 0 ? 2 : 3;
+    if (ax === 0) return [V, -1];
+    if (ay === 0) return [H, -1];
+    return ax > ay ? [H, V] : [V, H];
+  }
+  function robotTurn(lv, o, f, p, m, power, g, occupied) {
+    let c = m.c, d = m.d, w = m.w || 0, z = m.z || 0;
+    let zd = m.zd === undefined ? -1 : m.zd, ps = m.ps === undefined ? -1 : m.ps;
+    const res = extra => Object.assign({ c, d, w, z, zd, ps }, extra);
+    const free = n => robotCell(lv, o, f, p, g, occupied, n);
+    const adjacent = () => { for (const k of [3, 2, 0, 1]) if (nbd(lv, c, k) === p) return k; return -1; };
+    const strong = power > 0;
+    // Zap en cours de charge
+    if (z > 0) {
+      z--;
+      if (z > 0) return res();
+      const hit = zd >= 0 && nbd(lv, c, zd) === p && !strong;
+      zd = -1;
+      if (hit) return res({ zap: true });
+    }
+    const a = adjacent();
+    if (a >= 0 && !strong) { z = w ? 2 : 3; w = 1; zd = a; d = a; ps = -1; return res(); }
+    let plan;
+    if (ps >= 0) { plan = [ps & 3, ps >= 8 ? -1 : (ps >> 2) & 3]; ps = -1; }
+    else {
+      const dx = p % lv.w - c % lv.w, dy = ((p / lv.w) | 0) - ((c / lv.w) | 0);
+      const ax = Math.abs(dx), ay = Math.abs(dy);
+      if (ax > 3 || ay > 3 || ax + ay > 4 || ax + ay < 1) { w = 0; return res(); }
+      plan = robotPlan(dx, dy);
+      if (!w) { w = 1; ps = plan[1] < 0 ? 8 + plan[0] : plan[0] + plan[1] * 4; return res(); } // reveil : un tour perdu
+    }
+    const [D, M] = plan;
+    let dir = -1;
+    const fwd = nbd(lv, c, D);
+    if (free(fwd)) dir = D;
+    else if (M >= 0) { if (free(nbd(lv, c, M))) dir = M; }
+    else {
+      for (const sd of ROBOT_SIDES[D]) {
+        if (free(nbd(lv, c, sd)) && fwd >= 0 && free(nbd(lv, fwd, sd))) { dir = sd; break; }
+      }
+    }
+    if (dir < 0) return res();
+    c = nbd(lv, c, dir); d = dir;
+    const t = lv.tiles[c];
+    if (isWaterHazard(lv, f, c) || ((t === '~' || t === 'x') && !f[c])) return res({ died: true });
+    const b = adjacent();
+    if (b >= 0 && !strong) { z = 3; zd = b; }
+    return res();
+  }
+
   // --- deplacement des monstres ---
-  function moveEnemies(lv, o, f, p, e, power) {
+  function moveEnemies(lv, o, f, p, e, power, g) {
     const out = [];
     let killedPlayer = false;
     const occupied = new Set(e.map(m => m.c));
@@ -385,7 +460,14 @@
       };
 
       let nextC = m.c, nextD = m.d, died = false;
-      if (m.kind === 'spider' || m.kind === 'robot') {
+      if (m.kind === 'robot') {
+        const r = robotTurn(lv, o, f, p, m, power, g, occupied);
+        if (r.zap) killedPlayer = 'robot';
+        if (r.died) continue;
+        occupied.add(r.c);
+        out.push({ id: m.id, c: r.c, d: r.d, kind: 'robot', w: r.w, z: r.z, zd: r.zd, ps: r.ps });
+        continue;
+      } else if (m.kind === 'spider') {
         const mx = m.c % lv.w, my = (m.c / lv.w) | 0;
         const px = p % lv.w, py = (p / lv.w) | 0;
         const dx = px - mx, dy = py - my;
@@ -713,7 +795,7 @@
 
     // 5. Deplacement des monstres
     if (ctx.e.length) {
-      const res = moveEnemies(lv, ctx.o, ctx.f, ctx.pos, ctx.e, ctx.power);
+      const res = moveEnemies(lv, ctx.o, ctx.f, ctx.pos, ctx.e, ctx.power, ctx.g);
       ctx.e = res.e;
       if (!ctx.dead && res.killedPlayer) ctx.dead = { enemy: res.killedPlayer };
     }
@@ -743,7 +825,7 @@
     };
   }
 
-  const key = s => s.p + '|' + s.g + '|' + Object.keys(s.o).map(k => k + s.o[k]).join() + '|' + Object.keys(s.f).map(k => k + ':' + s.f[k]).join() + '|' + s.e.map(m => m.c * 4 + m.d).join() + (s.fly ? '|' + Object.keys(s.fly).map(k => k + ':' + s.fly[k]).join() : '');
+  const key = s => s.p + '|' + s.g + '|' + Object.keys(s.o).map(k => k + s.o[k]).join() + '|' + Object.keys(s.f).map(k => k + ':' + s.f[k]).join() + '|' + s.e.map(m => m.c * 4 + m.d + (m.kind === 'robot' ? 'r' + (m.w || 0) + (m.z || 0) + (m.zd === undefined ? -1 : m.zd) + ',' + (m.ps === undefined ? -1 : m.ps) : '')).join() + (s.fly ? '|' + Object.keys(s.fly).map(k => k + ':' + s.fly[k]).join() : '');
 
   // BFS : nombre minimal de coups, -1 si insoluble (ou au-dela de max etats).
   function solve(lv, max = 3e6) {
