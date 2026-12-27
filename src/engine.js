@@ -553,6 +553,14 @@
       return finishClassicTurn(lv, s, { pos: s.p, g, o, o0, f, f0, e: E, power, turn, fused, blasts, path: [s.p], push: null, dead: null });
     }
 
+    // Mode Classique : la bascule n'est pas franchissable (script du joueur d'origine : seules certaines tuiles
+    // sont praticables) ; la heurter l'inverse, comme le message "pousse" que le joueur envoie a tout objet.
+    if (lv.classic && (lv.tiles[c0] === 'l' || lv.tiles[c0] === 'r') && !o[c0]) {
+      f = copyOnce(f, f0);
+      f[c0] = f[c0] ? 0 : 1;
+      return finishClassicTurn(lv, s, { pos: s.p, g, o, o0, f, f0, e: E, power, turn, fused, blasts, path: [s.p], push: null, dead: null });
+    }
+
     if (fixed(lv, f, c0)) return null;
     if (lv.tiles[c0] in ONEWAY && ONEWAY[lv.tiles[c0]] !== d) return null;
     // Porte de plaque fermee ou porte a cle sans cle : bloque

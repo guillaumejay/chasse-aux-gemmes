@@ -133,8 +133,10 @@ const mkC = map => L.parseClassic({ id: 999, title: 'Test', map });
 
   const tt = mkC(['#####', '#@lX#', '#####']);
   let stt = L.init(tt);
-  stt = L.step(tt, stt, 0); stt = L.step(tt, stt, 0);
-  assert(L.won(tt, stt) && stt.f[7] === 1, 'bascule traversee et basculee');
+  stt = L.step(tt, stt, 0);
+  assert(stt && stt.p === 6 && stt.f[7] === 1, 'bascule heurtee : elle s\'inverse, le joueur reste en place');
+  stt = L.step(tt, stt, 0);
+  assert(stt.p === 6 && !stt.f[7] && !L.won(tt, stt), 'bascule jamais franchissable');
 }
 
 // 3f. Bombes (^) et reaction en chaine + murs cassables (b, d, e)
@@ -234,6 +236,20 @@ const mkC = map => L.parseClassic({ id: 999, title: 'Test', map });
       assert.strictEqual(n.dead, null, 'demo "' + title + '" : mort au coup ' + k);
       ds = n;
     }
+  }
+  // "Follow The Leader" n'est pas dans les 80 niveaux : grille de demo.lvs. Le 7e coup heurte la bascule
+  // (elle s'inverse, le joueur ne bouge pas) ; le dernier coup de la demo (mur) est ignore.
+  {
+    const fl = L.parseClassic({ id: 990, title: 'Follow The Leader', map: [" #######","##$.on$####","#@....#.?4#","#.....y.??#","#%%.l.#h###","#__.xx#X#","#H%#$$###","#######"] });
+    let fs2 = L.init(fl), k = 0;
+    for (const ch of 'ssenesennnw') {
+      k++;
+      const before = fs2.p;
+      fs2 = L.step(fl, fs2, 'ewsnp'.indexOf(ch));
+      assert(fs2 && !fs2.dead, 'demo "Follow The Leader" : bloquee ou mort au coup ' + k);
+      if (k === 7) assert.strictEqual(fs2.p, before, 'la bascule ne se traverse pas');
+    }
+    assert(fs2.e.length === 1 && fs2.e[0].c !== 16, 'le robot a suivi le joueur');
   }
 }
 console.log('OK toutes les mecaniques du Mode Classique');
