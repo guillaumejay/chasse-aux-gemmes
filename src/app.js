@@ -118,6 +118,7 @@
     st = L.init(lv);
     moves = 0; hist = []; anim = null; queued = null; won = false; dead = false; shot = null; blastFx = null; facing = 0;
     $('win').hidden = true;
+    $('bWait').hidden = mode !== 'classic';
     $('hint').textContent = mode === 'classic' ? (L.CLASSIC_HINTS[lv.id] || '') : (L.HINTS[li] || '');
     hud();
   }
@@ -153,7 +154,7 @@
   function move(d) {
     if (won || dead || shot) return;
     if (anim) { queued = d; return; }
-    facing = d;
+    if (d < 4) facing = d; // 4 = passer son tour (Mode Classique)
     const ns = L.step(lv, st, d);
     if (!ns) return;
     hist.push({ st, moves });
@@ -205,10 +206,10 @@
       text = 'Observe le mouvement des monstres ou bloque-les avant de passer.';
     } else if (d.crushed) {
       title = 'Écrasé par un rocher !';
-      text = 'Ne reste pas arrêté sous un rocher déclenché : continue d\'avancer !';
+      text = 'Un rocher déclenché descend d\'une case par tour : avance ou écarte-toi, sans t\'arrêter dessous.';
     } else if (d.arrow) {
       title = 'Touché par une flèche !';
-      text = 'Une flèche se déclenche quand tu passes dans sa ligne : dégage vite !';
+      text = 'Une flèche lancée avance d\'une case par tour : cours devant elle ou sors de sa ligne.';
     } else if (d.bomb) {
       title = 'Boum ! Explosion !';
       text = 'Éloigne-toi d\'au moins deux cases avant qu\'une bombe n\'explose.';
@@ -274,6 +275,7 @@
     if (e.key === 'Escape') return showMenu();
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     if (k in KEYS) { e.preventDefault(); move(KEYS[k]); }
+    else if (k === ' ' || k === 'p') { e.preventDefault(); move(4); }
     else if (k === 'Backspace' || k === 'u') undo();
     else if (k === 'r') start(li, mode);
     else if (k === 'v') cycleZoom();
@@ -295,6 +297,7 @@
   });
   document.querySelectorAll('#pad button').forEach(b => b.onclick = () => move(+b.dataset.d));
   $('bUndo').onclick = undo;
+  $('bWait').onclick = () => move(4);
   $('bReset').onclick = () => start(li, mode);
   $('bZoom').onclick = cycleZoom;
   $('bPrev').onclick = () => { const n = near(-1); if (n !== undefined) start(n, mode); };

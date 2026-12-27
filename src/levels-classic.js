@@ -1,7 +1,7 @@
 // Les 80 niveaux officiels du jeu Rich Diamond (1999) — format natif.
 (function (root) {
   const CLASSIC_HINTS = {
-    "1": "Pousse les caisses dans l'eau pour traverser. Attention aux flèches et au monstre !",
+    "1": "Pousse les caisses dans l'eau pour traverser. Une flèche lancée avance d'une case par tour : cours devant elle, puis sors de sa ligne.",
     "2": "Les cases « ? » se révèlent dès que tu arrives à côté.",
     "3": "Passe sous les rochers et devant les flèches sans t'arrêter dans leur trajectoire.",
     "4": "Découvre l'herbe, la glace, les bascules, les trous et les portes à sens unique.",
@@ -22,7 +22,7 @@
   };
 
   const CLASSIC = [
-    { id: 1, title: "No Swimming", w: 13, h: 12, gems: 2, par: 46, map: [
+    { id: 1, title: "No Swimming", w: 13, h: 12, gems: 2, par: 45, map: [
       "       #####",
       "##11####...#",
       "#...o.##.o.#",
@@ -286,7 +286,7 @@
       "#@.#X.#.y.y.y.z.y.#",
       "###################",
     ] },
-    { id: 14, title: "Use The Spider", w: 20, h: 15, gems: 3, par: 165, map: [
+    { id: 14, title: "Use The Spider", w: 20, h: 15, gems: 3, par: 163, map: [
       "####################",
       "#$a..............cX#",
       "###.....}.@}.....###",

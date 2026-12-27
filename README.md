@@ -15,9 +15,9 @@ Le personnage avance d'une case à la fois. Rien ne presse : tout se joue au tou
 | Élément | Règle |
 |---|---|
 | Gemmes et sortie | La sortie s'illumine quand toutes les gemmes sont ramassées. |
-| Rocher | Comble la lave et les trous, coule dans l'eau. En mode Classique, un rocher s'amorce quand on passe dessous et tombe au tour suivant. |
+| Rocher | Comble la lave et les trous, coule dans l'eau. En mode Classique, un rocher s'amorce quand on passe dessous puis descend d'une case par tour. |
 | Caisse | Flotte sur l'eau (fait un pont) et comble les trous, brûle dans la lave. En mode Classique, certaines caisses cachent une clé dessous. |
-| Statues / Flèches | En mode Original, les statues tirent en ligne droite (un objet protège). En mode Classique, les flèches (`<` `>`) sont poussables et se lancent quand on passe devant elles. |
+| Statues / Flèches | En mode Original, les statues tirent en ligne droite (un objet protège). En mode Classique, les flèches (`<` `>`) sont poussables et se lancent quand on passe devant elles, puis avancent d'une case par tour : on peut les distancer (règle vérifiée sur les démos enregistrées du CD d'origine). |
 | Pentes & bascules | En mode Classique, `/` et `\` dévient rochers et flèches à 90° ; les bascules (`l`/`r`) dévient puis pivotent. |
 | Bombes & murs cassables | Les bombes explosent en 3×3 (réaction en chaîne) et détruisent les murs fissurés (`b`). Les murs temporisés (`d`/`e`) s'effondrent au bout de 3 ou 10 tours. |
 | Pilules de force | Donnent 15 tours de super-force : pousser plusieurs objets d'un coup, casser les murs fissurés en 1 coup et écraser les monstres. |
@@ -35,6 +35,7 @@ Le personnage avance d'une case à la fois. Rien ne presse : tout se joue au tou
 |---|---|---|
 | Se déplacer | Flèches ou ZQSD (← ↖, ↑ ↗, → ↘, ↓ ↙) | Glisser le doigt en diagonale, ou les quatre boutons |
 | Annuler un coup | Retour arrière ou U | Bouton Annuler |
+| Attendre un tour (mode Classique) | Espace ou P | Bouton Attendre |
 | Recommencer | R | Bouton Recommencer |
 | Zoom / Caméra | V | Bouton Zoom (Auto / Vue / Proche) |
 | Menu | Échap | Bouton Menu |

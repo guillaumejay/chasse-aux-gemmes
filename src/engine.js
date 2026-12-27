@@ -236,6 +236,7 @@
       e: lv.enemies.map(m => ({ id: m.id, c: m.c, d: m.d, kind: m.kind })),
       rev: lv.hasHidden ? revealAround(lv, {}, [lv.start]) : null,
       primed: lv.classic ? {} : null,
+      fly: lv.classic ? {} : null,
       fused: lv.classic ? {} : null,
       power: 0,
       turn: 0,
@@ -289,21 +290,18 @@
 
   function copyOnce(cur, orig) { return cur === orig ? Object.assign({}, cur) : cur; }
 
-  // --- trajectoire d'un rocher qui tombe/roule ou d'une fleche qui vole (Mode Classique) ---
-  function runProjectile(lv, startCell, startDir, kind, ctx) {
-    let c = startCell, d = startDir;
-    ctx.o = copyOnce(ctx.o, ctx.o0);
-    delete ctx.o[startCell];
-    let steps = 0;
-    const maxSteps = lv.w * lv.h;
-    while (steps++ < maxSteps) {
+  // --- un rocher qui tombe/roule ou une fleche qui vole avance d'UNE case par tour (Mode Classique) ---
+  // Fidele au jeu d'origine (demos enregistrees sur le CD) : on peut distancer un projectile.
+  // Retourne { c, d } s'il reste en mouvement, null s'il s'arrete ou disparait.
+  function advanceProjectile(lv, c, d, kind, ctx) {
+    for (let guard = 0; guard < 4; guard++) {
       const n = nbd(lv, c, d);
-      if (n < 0) break;
+      if (n < 0) return null;
       const t = lv.tiles[n];
       // Pente : devie de 90 degres sans entrer sur la pente
       if (t === '/' || t === '\\') {
         const nd = t === '/' ? DEFLECT_L[d] : DEFLECT_R[d];
-        if (nbd(lv, c, nd) < 0) break;
+        if (nbd(lv, c, nd) < 0) return null;
         d = nd;
         continue;
       }
@@ -316,43 +314,39 @@
         continue;
       }
       // Obstacle dur ou porte fermee
-      if (solidForEntity(lv, ctx.f, n) || t === 'E') break;
-      if (!doorOpen(lv, ctx.o, ctx.f, ctx.pos, ctx.e, n)) break;
-      if (t in ONEWAY && ONEWAY[t] !== d) break;
-      // Bombe -> explosion immediate !
+      if (solidForEntity(lv, ctx.f, n) || t === 'E') return null;
+      if (!doorOpen(lv, ctx.o, ctx.f, ctx.pos, ctx.e, n)) return null;
+      if (t in ONEWAY && ONEWAY[t] !== d) return null;
+      // Bombe -> explosion immediate, le projectile est detruit
       if (ctx.o[n] === '^') {
+        ctx.o = copyOnce(ctx.o, ctx.o0);
+        delete ctx.o[c];
         detonate(lv, [n], ctx);
-        return; // projectile detruit dans l'explosion
+        return null;
       }
       // Autre objet ou item (gemme/cle/pilule) bloque le projectile
-      if (ctx.o[n] || hasItem(lv, ctx.g, n)) break;
-      // Joueur sur la case -> ecrase ou poignarde !
+      if (ctx.o[n] || hasItem(lv, ctx.g, n)) return null;
+      ctx.o = copyOnce(ctx.o, ctx.o0);
+      delete ctx.o[c];
+      // Joueur sur la case -> ecrase ou transperce !
       if (n === ctx.pos) {
         ctx.dead = kind === 'o' ? { crushed: true } : { arrow: true };
         ctx.o[n] = kind;
-        return;
+        return null;
       }
       // Monstre sur la case -> elimine !
       const hitEnemy = ctx.e.findIndex(m => m.c === n);
-      if (hitEnemy !== -1) {
-        ctx.e = ctx.e.slice(0, hitEnemy).concat(ctx.e.slice(hitEnemy + 1));
-      }
-      // Dangers liquides / trou
-      if (isWaterHazard(lv, ctx.f, n)) {
-        // Rocher ou fleche coule dans l'eau
-        return;
-      }
-      if (t === '~' && !ctx.f[n]) {
+      if (hitEnemy !== -1) ctx.e = ctx.e.slice(0, hitEnemy).concat(ctx.e.slice(hitEnemy + 1));
+      // Eau : coule. Lave / trou : un rocher comble, une fleche est perdue.
+      if (isWaterHazard(lv, ctx.f, n)) return null;
+      if ((t === '~' || t === 'x') && !ctx.f[n]) {
         if (kind === 'o') { ctx.f = copyOnce(ctx.f, ctx.f0); ctx.f[n] = 1; }
-        return;
+        return null;
       }
-      if (t === 'x' && !ctx.f[n]) {
-        if (kind === 'o') { ctx.f = copyOnce(ctx.f, ctx.f0); ctx.f[n] = 1; }
-        return;
-      }
-      c = n;
+      ctx.o[n] = kind;
+      return { c: n, d };
     }
-    ctx.o[c] = kind;
+    return null;
   }
 
   // Verification de ligne de vue libre entre un rocher/fleche et le joueur
@@ -398,7 +392,7 @@
         const tries = [];
         const hDir = dx > 0 ? 0 : dx < 0 ? 1 : -1;
         const vDir = dy > 0 ? 2 : dy < 0 ? 3 : -1;
-        if (Math.abs(dx) >= Math.abs(dy)) {
+        if (Math.abs(dx) > Math.abs(dy)) { // a egalite : vertical d'abord (demo d'origine "Keep On Running")
           if (hDir >= 0) tries.push(hDir);
           if (vDir >= 0) tries.push(vDir);
         } else {
@@ -444,7 +438,15 @@
   }
 
   // --- un coup dans la direction d ---
+  // d = 0..3 : deplacement ; d = 4 : passer son tour (Mode Classique uniquement)
   function step(lv, s, d) {
+    if (d === 4) {
+      if (!lv.classic || s.dead) return null;
+      return finishClassicTurn(lv, s, {
+        pos: s.p, g: s.g, o: s.o, o0: s.o, f: s.f, f0: s.f, e: s.e || [], power: s.power || 0,
+        turn: (s.turn || 0) + 1, fused: Object.assign({}, s.fused || {}), blasts: [], path: [s.p], push: null, dead: null,
+      });
+    }
     const w = lv.w, [dx, dy] = DIRS[d];
     const nb = c => {
       const x = c % w + dx, y = ((c / w) | 0) + dy;
@@ -477,8 +479,15 @@
     }
 
     // --- poussee d'objet(s) ---
-    let pushedProjectile = null;
+    const pushedProjectiles = [];
+    let fly = s.fly || null;
     if (o[c0]) {
+      // Marcher contre un projectile qui arrive en face : fatal
+      if (fly && fly[c0] === (d ^ 1)) {
+        return finishClassicTurn(lv, s, { pos: s.p, g, o, o0, f, f0, e: E, power, turn, fused, blasts, path: [s.p], push: null, dead: o[c0] === 'o' ? { crushed: true } : { arrow: true } });
+      }
+      // Un objet pousse n'est plus en vol
+      if (fly && fly[c0] !== undefined) { fly = Object.assign({}, fly); delete fly[c0]; }
       // Super-force : peut pousser une file d'objets contigus
       if (lv.classic && power > 0) {
         const chain = [];
@@ -511,6 +520,14 @@
         for (let i = chain.length - 2; i >= 0; i--) {
           o[chain[i + 1]] = o[chain[i]];
           delete o[chain[i]];
+        }
+        // Chaque rocher deplace tombe s'il a du vide dessous ; une fleche poussee dans son sens part
+        const moved = chain.slice(1).concat(endFate === 'move' ? [cur] : []);
+        for (const mc of moved) {
+          const mk = o[mc];
+          if (mk === 'o') pushedProjectiles.push({ c: mc, d: 2 });
+          else if ((mk === '<' && d === 1) || (mk === '>' && d === 0)) pushedProjectiles.push({ c: mc, d });
+          if (fly && fly[mc] !== undefined) { fly = Object.assign({}, fly); delete fly[mc]; }
         }
         push = { from: c0, to: chain.length > 1 ? chain[1] : cur, kind: o0[c0], fate: endFate, tp: false };
       } else {
@@ -566,9 +583,9 @@
         if (pos === c0) return null;
         if (fate === 'move') {
           o[pos] = kind;
-          if (lv.classic && kind === 'o') pushedProjectile = { c: pos, d: 2, kind: 'o' };
-          if (lv.classic && kind === '<' && d === 1) pushedProjectile = { c: pos, d: 1, kind: '<' };
-          if (lv.classic && kind === '>' && d === 0) pushedProjectile = { c: pos, d: 0, kind: '>' };
+          if (lv.classic && kind === 'o') pushedProjectiles.push({ c: pos, d: 2 });
+          if (lv.classic && kind === '<' && d === 1) pushedProjectiles.push({ c: pos, d: 1 });
+          if (lv.classic && kind === '>' && d === 0) pushedProjectiles.push({ c: pos, d: 0 });
         } else if (fate === 'bomb') {
           const ctx = { pos: s.p, g, o, o0, f, f0, e: E, blasts, dead: null };
           detonate(lv, [pos], ctx);
@@ -643,7 +660,7 @@
       return { p: pos, g, o, f, e, rev, primed: null, fused: null, power: 0, turn: 0, push, path, blasts: null, dead };
     }
 
-    return finishClassicTurn(lv, s, { pos, g, o, o0, f, f0, e: E, power, turn, fused, blasts, path, push, dead, pushedProjectile });
+    return finishClassicTurn(lv, s, { pos, g, o, o0, f, f0, e: E, power, turn, fused, blasts, path, push, dead, pushedProjectiles, fly });
   }
 
   function finishClassicTurn(lv, s, ctx) {
@@ -673,22 +690,25 @@
       detonate(lv, prevFused, ctx);
     }
 
-    // 4. Projectiles declenches (amorces au tour precedent + rocher/fleche poussee dans le vide)
-    const toLaunch = [];
-    for (const [k, dir] of Object.entries(s.primed || {})) {
-      const c = Number(k), kind = ctx.o[c];
-      if (kind === 'o' || kind === '<' || kind === '>') toLaunch.push({ c, d: dir, kind });
-    }
-    if (ctx.pushedProjectile && ctx.o[ctx.pushedProjectile.c] === ctx.pushedProjectile.kind) {
-      const pp = ctx.pushedProjectile;
-      const below = nbd(lv, pp.c, pp.d);
-      if (below >= 0 && !solidForEntity(lv, ctx.f, below) && (!ctx.o[below] || ctx.o[below] === '^') && !hasItem(lv, ctx.g, below)
-        && doorOpen(lv, ctx.o, ctx.f, ctx.pos, ctx.e, below) && lv.tiles[below] !== 'E') {
-        toLaunch.push(pp);
-      }
-    }
-    for (const p of toLaunch) {
-      if (ctx.o[p.c] === p.kind) runProjectile(lv, p.c, p.d, p.kind, ctx);
+    // 4. Projectiles : ceux deja en vol, ceux amorces au tour precedent, et le rocher/fleche qu'on vient de pousser.
+    //    Chacun avance d'une seule case par tour.
+    const movers = [], queuedAt = {};
+    const addMover = (c, d) => {
+      const kind = ctx.o[c];
+      if (queuedAt[c] || !(kind === 'o' || kind === '<' || kind === '>')) return;
+      queuedAt[c] = 1; movers.push({ c, d, kind });
+    };
+    for (const [k, dir] of Object.entries(ctx.fly || s.fly || {})) addMover(Number(k), dir);
+    for (const [k, dir] of Object.entries(s.primed || {})) addMover(Number(k), dir);
+    for (const pp of ctx.pushedProjectiles || []) addMover(pp.c, pp.d);
+    // Le projectile de tete d'abord, pour qu'une file avance ensemble
+    const lead = m => DIRS[m.d][0] * (m.c % lv.w) + DIRS[m.d][1] * ((m.c / lv.w) | 0);
+    movers.sort((a, b) => lead(b) - lead(a));
+    const fly = {};
+    for (const m of movers) {
+      if (ctx.o[m.c] !== m.kind) continue;
+      const r = advanceProjectile(lv, m.c, m.d, m.kind, ctx);
+      if (r) fly[r.c] = r.d;
     }
 
     // 5. Deplacement des monstres
@@ -703,6 +723,7 @@
     if (!ctx.dead) {
       for (const [k, kind] of Object.entries(ctx.o)) {
         const c = Number(k);
+        if (fly[c] !== undefined) continue;
         if (kind === 'o' && seesPlayer(lv, ctx.o, ctx.f, ctx.e, c, 2, ctx.pos)) primed[c] = 2;
         else if (kind === '<' && seesPlayer(lv, ctx.o, ctx.f, ctx.e, c, 1, ctx.pos)) primed[c] = 1;
         else if (kind === '>' && seesPlayer(lv, ctx.o, ctx.f, ctx.e, c, 0, ctx.pos)) primed[c] = 0;
@@ -715,14 +736,14 @@
 
     return {
       p: ctx.pos, g: ctx.g, o: ctx.o, f: ctx.f, e: ctx.e, rev,
-      primed, fused: ctx.fused, power: nextPower, turn: ctx.turn,
+      primed, fly, fused: ctx.fused, power: nextPower, turn: ctx.turn,
       push: ctx.push, path: ctx.path,
       blasts: ctx.blasts.length ? ctx.blasts : null,
       dead: ctx.dead,
     };
   }
 
-  const key = s => s.p + '|' + s.g + '|' + Object.keys(s.o).map(k => k + s.o[k]).join() + '|' + Object.keys(s.f).map(k => k + ':' + s.f[k]).join() + '|' + s.e.map(m => m.c * 4 + m.d).join();
+  const key = s => s.p + '|' + s.g + '|' + Object.keys(s.o).map(k => k + s.o[k]).join() + '|' + Object.keys(s.f).map(k => k + ':' + s.f[k]).join() + '|' + s.e.map(m => m.c * 4 + m.d).join() + (s.fly ? '|' + Object.keys(s.fly).map(k => k + ':' + s.fly[k]).join() : '');
 
   // BFS : nombre minimal de coups, -1 si insoluble (ou au-dela de max etats).
   function solve(lv, max = 3e6) {
@@ -732,7 +753,7 @@
       const next = [];
       for (const s of cur) {
         if (won(lv, s)) return depth;
-        for (let d = 0; d < 4; d++) {
+        for (let d = 0; d < (lv.classic ? 5 : 4); d++) {
           const n = step(lv, s, d);
           if (!n || n.dead) continue;
           const k = key(n);

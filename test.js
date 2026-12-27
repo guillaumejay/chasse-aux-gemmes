@@ -109,7 +109,20 @@ const mkC = map => L.parseClassic({ id: 999, title: 'Test', map });
   assert(st.primed && st.primed[7] === 2, 'rocher amorce au-dessus du joueur');
   st = L.step(cl, st, 0); // continue d'avancer -> le rocher tombe derriere sans tuer
   assert.strictEqual(st.dead, null, 'rocher tombe derriere le joueur');
+  assert.strictEqual(st.o[12], 'o', 'le rocher ne descend que d\'une case par tour');
+  st = L.step(cl, st, 4); // passer son tour : le rocher continue
   assert.strictEqual(st.o[17], 'o', 'rocher arrive au fond');
+
+  // Distancer une fleche : elle avance d'une case par tour (demo d'origine "Tutorial 1")
+  const run = mkC(['########', '#>.@...#', '####.###', '####.###', '########']);
+  let sr = L.init(run);
+  sr = L.step(run, sr, 4); // la fleche part
+  sr = L.step(run, sr, 0); assert.strictEqual(sr.dead, null, 'la fleche ne rattrape pas un joueur qui avance');
+  sr = L.step(run, sr, 2); assert.strictEqual(sr.dead, null, 'sortir de la ligne sauve le joueur');
+  const stay = mkC(['######', '#>.@.#', '######']);
+  let sy = L.init(stay);
+  for (let i = 0; i < 3; i++) sy = L.step(stay, sy, 4); // amorcage, 1re case, impact
+  assert(sy.dead && sy.dead.arrow, 'rester dans la ligne est fatal');
 
   const slp = mkC(['######', '#.>./#', '#....#', '#....#', '######']);
   // Pousser '>' vers la droite -> heurte '/' -> devie vers le haut -> ou testons rocher sur '\'
@@ -129,6 +142,7 @@ const mkC = map => L.parseClassic({ id: 999, title: 'Test', map });
   const bm = mkC(['#########', '#@>..^bX#', '#########']);
   let sb = L.init(bm);
   sb = L.step(bm, sb, 0); // pousse '>' a droite -> vole jusqu'a '^' -> explosion 3x3 detruit b sans tuer le joueur
+  sb = L.step(bm, sb, 4); // la fleche met un tour de plus pour atteindre la bombe
   assert(sb && !sb.dead, 'explosion a distance sans blesser le joueur');
   assert.strictEqual(sb.f[15], 3, 'bombe detruit le mur cassable b');
 
@@ -172,6 +186,29 @@ const mkC = map => L.parseClassic({ id: 999, title: 'Test', map });
   assert(!sh.rev[10] && !sh.rev[11], 'cases cachees masquees au depart');
   sh = L.step(hid, sh, 0); assert(sh.rev[10], 'diamant cache revele a proximite');
   sh = L.step(hid, sh, 0); assert(sh.rev[11] && L.gemsLeft(hid, sh.g) === 0, 'diamant cache ramasse');
+}
+// 3i. Demos enregistrees du jeu d'origine (save/demo.sav du CD, e/w/s/n = directions, p = passer) :
+//     rejouees coup par coup, elles ne doivent ni bloquer ni tuer le joueur.
+{
+  const DEMOS = [
+    ['Tutorial 1', 'eeeeennnnneeeeeeeeeeeeeessssswwwsssewnnnwwwwwswsssssw'],
+    ['Keep On Running', 'ssspnneesseeeeeeneessswwwwwwssss'],
+    // dernier coup de la demo ignore : il marche dans la lave (fin de demo)
+    ["It's In Your Power", 'swseneeennneeenneeeeeeeeeseenswwsswwsswwswwwwswwnnwwwwnwwssseessesnwnnwwsww'],
+  ];
+  for (const [title, moves] of DEMOS) {
+    const i = L.CLASSIC.findIndex(m => m.title === title);
+    assert(i >= 0, 'niveau de demo introuvable : ' + title);
+    const dl = L.classicLevel(i);
+    let ds = L.init(dl), k = 0;
+    for (const ch of moves) {
+      k++;
+      const n = L.step(dl, ds, 'ewsnp'.indexOf(ch));
+      assert(n, 'demo "' + title + '" bloquee au coup ' + k);
+      assert.strictEqual(n.dead, null, 'demo "' + title + '" : mort au coup ' + k);
+      ds = n;
+    }
+  }
 }
 console.log('OK toutes les mecaniques du Mode Classique');
 

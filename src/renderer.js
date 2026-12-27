@@ -612,7 +612,7 @@
     function drawObject(x, y, kind, c, world, time) {
       const [cx, cy] = iso(x, y);
       if (cx < -TW || cx > cw + TW || cy < -TW * 1.5 || cy > ch + TW * 1.5) return;
-      const primed = !!(world.primed && world.primed[c] !== undefined);
+      const primed = !!((world.primed && world.primed[c] !== undefined) || (world.fly && world.fly[c] !== undefined));
       if (kind === 'o') drawRock(cx, cy, primed, time);
       else if (kind === 'c') drawCrate(cx, cy);
       else if (kind === '<') drawPushArrow(x, y, 1, primed, time);
